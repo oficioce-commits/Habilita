@@ -9,9 +9,9 @@ export const fetchEditais = async (opts: { dias: number; uf: string; palavras: s
   const fim = new Date()
   const ini = new Date(Date.now() - opts.dias * 86400000)
   const resultados: any[] = []
-  for (let pagina = 1; pagina <= 3; pagina++) {
+  for (let pagina = 1; pagina <= 2; pagina++) {
     const url = `${PNCP}?dataInicial=${fmt(ini)}&dataFinal=${fmt(fim)}&codigoModalidadeContratacao=6&uf=${opts.uf}&pagina=${pagina}&tamanhoPagina=50`
-    const res = await f(url, { headers: { Accept: "application/json" } })
+    const res = await f(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000) })
     if (!res.ok) throw new Error(`PNCP respondeu ${res.status}`)
     const json: any = await res.json()
     const itens: any[] = json.data ?? []
@@ -45,7 +45,11 @@ export default async (req: Request, _context: Context) => {
     const editais = await fetchEditais({ dias, uf, palavras })
     return Response.json({ total: editais.length, editais })
   } catch (err) {
-    return Response.json({ erro: String(err) }, { status: 502 })
+    const timeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")
+    const erro = timeout
+      ? "O PNCP demorou para responder. Tente novamente em alguns minutos."
+      : `Falha ao consultar o PNCP: ${String(err)}`
+    return Response.json({ erro }, { status: 502 })
   }
 }
 
